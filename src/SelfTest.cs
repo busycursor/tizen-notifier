@@ -24,6 +24,10 @@ namespace TizenNotifier
                 }
                 T("text", Text); T("image", Image); T("gif", Gif); T("lottie", Lottie); T("video", Video);
                 T("layout", Layout); T("shadow", Shadow); T("gradient", Gradient); T("keyframes", Frames);
+#if TIZEN55
+                T("text_shadow", () => { using (var t = new TextLabel("x")) Effects55.TextShadow(t, new Dictionary<string, object>()); });
+                T("panel_svg", () => { using (var v = new View()) Effects55.Panel(new Note(), v, new Dictionary<string, object> { ["bg"] = "#123456" }, 96, 48, 12, null); });
+#endif
                 T("notification_window", NoteWindow); T("audio_player", Audio);
                 return d;
             }, 30000);
@@ -39,7 +43,11 @@ namespace TizenNotifier
         [MethodImpl(MethodImplOptions.NoInlining)] private static void Lottie() { throw new NotSupportedException("not on Tizen 5"); }
         [MethodImpl(MethodImplOptions.NoInlining)] private static void Video() { using (var v = new VideoView()) { } }
         [MethodImpl(MethodImplOptions.NoInlining)] private static void Layout() { throw new NotSupportedException("manual row/column placement on Tizen 5"); }
+#if TIZEN55
+        private static void Shadow() { using (var v = new View()) Effects55.BoxShadow(v, new Dictionary<string, object>()); }
+#else
         [MethodImpl(MethodImplOptions.NoInlining)] private static void Shadow() { throw new NotSupportedException("not on Tizen 5"); }
+#endif
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Gradient()
         {

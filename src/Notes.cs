@@ -64,6 +64,9 @@ namespace TizenNotifier
         public readonly List<(View v, string action, Dictionary<string, object> focus, Dictionary<string, object> saved)> Buttons = new List<(View, string, Dictionary<string, object>, Dictionary<string, object>)>();
         public int Sel;
         public Timer Life, Move;
+#if TIZEN55
+        public SvgEntrance Entrance;
+#endif
         public long Seq;
         public bool Placed;
         public int CurX, CurY;
@@ -265,6 +268,12 @@ namespace TizenNotifier
             n.Stack = Json.B(req, "stack", true); n.Gap = (int)Json.N(req, "gap", 20);
 
             bool fresh = old == null;
+            bool enter = fresh || Json.B(req, "reanimate", false);
+#if TIZEN55
+            // A replacement arriving during preload must still perform the first entrance.
+            enter |= n.Entrance != null;
+            n.Entrance = enter ? new SvgEntrance() : null;
+#endif
             if (fresh)
             {
                 n.Win = new Surface("tiznotify-" + id, w, h, e => OnKey(n, e), warn);
@@ -291,12 +300,25 @@ namespace TizenNotifier
             // outer holder: carries enter/exit motion so the user's root keeps its own position/opacity/scale
             var holder = new View { Size = Build.Sz(w, h), BackgroundColor = Color.Transparent, PivotPoint = PivotPoint.Center, PositionUsesPivotPoint = false };
             var root = Build.Node(n, Json.O(req, "root"), w, h, false, warn);
+#if TIZEN55
+            // NUI needs the images on stage to load them. Hide the whole holder until then.
+            if (n.Entrance?.Begin(n.Buttons.Count > 0) == true) holder.Opacity = 0f;
+            else n.Entrance = null;
+#endif
             holder.Add(root);
             n.Root = holder;
             n.Win.Add(holder);
             Restack();
             n.Win.Show();
-            if (fresh || Json.B(req, "reanimate", false)) Motion(n, Json.O(req, "enter"), true, null);
+#if TIZEN55
+            if (n.Entrance != null)
+            {
+                n.Life?.Stop();  // do not let the previous timeout end a new entrance
+                WaitForSvg(n, n.Entrance);
+                enter = false;
+            }
+#endif
+            if (enter) Motion(n, Json.O(req, "enter"), true, null);
 
             if (n.Buttons.Count > 0)
             {
@@ -313,8 +335,36 @@ namespace TizenNotifier
             Log.W((fresh ? "show " : "replace ") + id + " " + w + "x" + h + " " + n.Anchor + (n.Buttons.Count > 0 ? " buttons=" + n.Buttons.Count : "") + (warn.Count > 0 ? " warnings=" + warn.Count : ""));
         }
 
+#if TIZEN55
+        private static void WaitForSvg(Note n, SvgEntrance gate)
+        {
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            var poll = new Timer(16);
+            poll.Tick += (s, e) =>
+            {
+                if (n.Closing || n.Entrance != gate) return false;
+                if (gate.Waiting(elapsed.ElapsedMilliseconds)) return true;
+                n.Entrance = null;
+                // Set opacity for "none" and 0 ms too. Motion sets the start pose in the same tick.
+                n.Root.Opacity = 1f;
+                Log.W("svg-enter " + n.Id + " ready=" + gate.Ready + "/" + gate.Total +
+                      " wait_ms=" + elapsed.ElapsedMilliseconds + (gate.Ready < gate.Total ? " fallback" : ""));
+                try { Motion(n, Json.O(n.Req, "enter"), true, null); }
+                catch (Exception ex) { n.Root.Opacity = 1f; Log.W("svg-enter animation: " + ex.Message); }
+                StartLife(n, gate.Duration);
+                return false;
+            };
+            n.AddKeep(poll, n.Root);
+            poll.Start();
+        }
+#endif
+
         private static void StartLife(Note n, double seconds)
         {
+#if TIZEN55
+            // An /update during preload can still change the requested lifetime.
+            if (n.Entrance != null) { n.Entrance.Duration = seconds; return; }
+#endif
             if (n.Life != null) { n.Life.Stop(); n.Life.Dispose(); n.Life = null; }
             if (seconds <= 0) return;
             n.Life = new Timer((uint)Math.Min(seconds * 1000, int.MaxValue));
@@ -365,6 +415,9 @@ namespace TizenNotifier
         {
             if (n.Closing) return;
             n.Closing = true;
+#if TIZEN55
+            if (n.Entrance != null) { n.Entrance = null; animate = false; }
+#endif
             if (reason != null) Callback(n, reason);
             if (n.Life != null) { n.Life.Stop(); }
             if (n.Buttons.Count > 0) { try { n.Win.Focus(false); } catch (Exception) { } }
@@ -411,22 +464,26 @@ namespace TizenNotifier
             {
                 if (from == "top") dy = -n.H; else if (from == "bottom") dy = n.H; else if (from == "left") dx = -n.W; else dx = n.W;
             }
+            bool lift = type == "lift";
+            bool move = lift || type == "slide", zoom = lift || type == "scale";
+            float scale = lift ? 0.94f : 0.8f;
+            if (lift) dy = Math.Min(56f, n.H * 0.22f);
             var anim = new Animation(ms);
             var ease = new AlphaFunction(enter ? AlphaFunction.BuiltinFunctions.EaseOut : AlphaFunction.BuiltinFunctions.EaseIn);
             if (enter)
             {
                 v.Opacity = 0f;
-                if (type == "slide") { v.PositionX = dx; v.PositionY = dy; }
-                if (type == "scale") v.Scale = new Vector3(0.8f, 0.8f, 1f);
+                if (move) { v.PositionX = dx; v.PositionY = dy; }
+                if (zoom) v.Scale = new Vector3(scale, scale, 1f);
                 anim.AnimateTo(v, "Opacity", 1f, ease);
-                if (type == "slide") { anim.AnimateTo(v, "PositionX", 0f, ease); anim.AnimateTo(v, "PositionY", 0f, ease); }
-                if (type == "scale") anim.AnimateTo(v, "Scale", new Vector3(1f, 1f, 1f), ease);
+                if (move) { anim.AnimateTo(v, "PositionX", 0f, ease); anim.AnimateTo(v, "PositionY", 0f, ease); }
+                if (zoom) anim.AnimateTo(v, "Scale", new Vector3(1f, 1f, 1f), ease);
             }
             else
             {
                 anim.AnimateTo(v, "Opacity", 0f, ease);
-                if (type == "slide") { anim.AnimateTo(v, "PositionX", dx, ease); anim.AnimateTo(v, "PositionY", dy, ease); }
-                if (type == "scale") anim.AnimateTo(v, "Scale", new Vector3(0.8f, 0.8f, 1f), ease);
+                if (move) { anim.AnimateTo(v, "PositionX", dx, ease); anim.AnimateTo(v, "PositionY", dy, ease); }
+                if (zoom) anim.AnimateTo(v, "Scale", new Vector3(scale, scale, 1f), ease);
             }
             n.AddKeep(anim, v);
             if (done != null) anim.Finished += (s, e) => done();

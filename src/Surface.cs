@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using Tizen.NUI;
 using Tizen.NUI.BaseComponents;
+#if !TIZEN55
 using Timer = Tizen.NUI.Timer;
+#endif
 
 namespace TizenNotifier
 {
@@ -109,15 +111,20 @@ namespace TizenNotifier
             if (Shown.Count == 1)
             {
                 Full();
+#if !TIZEN55
+                // On the Q82T (5.5), the extra resize can interrupt an already visible notification.
                 // The compositor ignores a resize made before the window is really up (measured 2026-11-14): shrink and
                 // regrow once it is, which is what made every test message appear.
                 var t = new Timer(500);
                 t.Tick += (s, e) => { if (Shown.Count > 0) { Idle(); Full(); } return false; };
                 Bounces.Add(t); t.Start();
                 if (Bounces.Count > 4) { var o = Bounces[0]; Bounces.RemoveAt(0); try { o.Dispose(); } catch (Exception) { } }
+#endif
             }
         }
+#if !TIZEN55
         private static readonly List<Timer> Bounces = new List<Timer>();
+#endif
         public void Hide() { if (!shown) return; shown = false; box.Hide(); Shown.Remove(this); if (Shown.Count == 0) Idle(); }
         public void Resize(int w, int h) => box.Size = new Size(w, h, 0);
         public void Move(int x, int y) => box.Position = new Position(x, y, 0);

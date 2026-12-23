@@ -2,6 +2,7 @@
   <!-- Tests for the dashboard renderer: same sources as the TV app (src/Dash, src/Json.cs), offline sessions, no NUI. -->
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);PANEL_TESTS</DefineConstants>
     <LangVersion>8.0</LangVersion>
     <Nullable>disable</Nullable>
     <IsPackable>false</IsPackable>
@@ -9,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="../src/SvgEntrance.cs" Link="SvgEntrance.cs" />
+    <Compile Include="../src/PanelSvg.cs" Link="PanelSvg.cs" />
     <Compile Include="../src/Json.cs" Link="Json.cs" />
     <Compile Include="../src/Dash/*.cs" LinkBase="Dash" />
     <None Include="../src/res/mdi.tsv.gz" Link="mdi.tsv.gz" CopyToOutputDirectory="PreserveNewest" />

@@ -16,6 +16,7 @@ usage() { sed -n 3,4p "$0" | sed 's/^# *//'; exit 2; }
 : "${TOKEN_FILE:=$HERE/secrets/token-{tv}}"             # per-TV token; created on first build
 : "${ALLOW:=}"                                           # comma-separated hosts the TV may fetch from / call back to
 : "${TIZEN5_TVS:=}"                                      # space-separated TV names that run Tizen 5
+: "${TIZEN55_TVS:=}"                                     # opt in to 5.5 effects on the same tizen50 target
 : "${HA_URL:=}"                                          # Home Assistant base URL for dashboards (optional)
 : "${HA_TOKEN_FILE:=}"                                   # per-TV token of a non-admin HA user; {tv} = TV name
 : "${RELAY_URL:=}"                                       # video relay base URL (relay/; optional)
@@ -43,7 +44,11 @@ case "$cmd" in
       echo "new token for $tv: $tok"
     fi
     tfm=tizen80
+    defines=TIZEN5
     for t in $TIZEN5_TVS; do [ "$t" = "$tv" ] && tfm=tizen50; done
+    for t in $TIZEN55_TVS; do
+      if [ "$t" = "$tv" ]; then tfm=tizen50; defines='TIZEN5;TIZEN55'; fi
+    done
     ver=$(sed -n 's/.*package="TizNotify1" version="\([^"]*\)".*/\1/p' "$HERE/src/tizen-manifest.xml")
     [ -n "$ver" ] || { echo "no version in src/tizen-manifest.xml" >&2; exit 1; }
 
@@ -79,7 +84,7 @@ __TGZ__
 mkdir -p src/res && mv config.json src/res/config.json
 mkdir -p /work && rm -rf /work/cert && mv cert /work/cert   # the csproj signs with /work/cert/*
 if [ "$tfm" = tizen50 ]; then
-  sed -i 's#<TargetFramework>tizen80</TargetFramework>#<TargetFramework>tizen50</TargetFramework><DefineConstants>\$(DefineConstants);TIZEN5</DefineConstants>#; s#Include="Tizen.NET" Version="8.0.0.\*"#Include="Tizen.NET" Version="5.0.0.*"#' src/TizenNotifier.csproj
+  sed -i 's#<TargetFramework>tizen80</TargetFramework>#<TargetFramework>tizen50</TargetFramework><DefineConstants>\$(DefineConstants);$defines</DefineConstants>#; s#Include="Tizen.NET" Version="8.0.0.\*"#Include="Tizen.NET" Version="5.0.0.*"#' src/TizenNotifier.csproj
   sed -i 's/api-version="6.0"/api-version="5.0"/' src/tizen-manifest.xml
 fi
 cd src

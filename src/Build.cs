@@ -93,7 +93,16 @@ namespace TizenNotifier
                 else v.Size = Sz(w, h);
             }
 
+#if TIZEN55
+            // Keep the original spec for focus restore, layout and child placement.
+            var style = type == "box" ? Effects55.Decorate(n, v, spec, w, h, warn) : spec;
+            // Media.Prepare resolves icons and graphs to local SVGs before building the view.
+            if (type == "image" && v is ImageView svg && Json.S(spec, "src")?.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) == true)
+                Effects55.WatchSvg(n, svg);
+            Apply(n, v, style, warn, false);
+#else
             Apply(n, v, spec, warn, false);
+#endif
 
             // layout + children
             string lay = Json.S(spec, "layout");
@@ -230,7 +239,9 @@ namespace TizenNotifier
                     return;
                 }
                 case "text_shadow":
-#if TIZEN5
+#if TIZEN55
+                    Effects55.TextShadow(t, val as Dictionary<string, object>); return;
+#elif TIZEN5
                     warn.Add("text_shadow not supported on Tizen 5"); return;
 #else
                     var ts = val as Dictionary<string, object>;
@@ -359,7 +370,9 @@ namespace TizenNotifier
 
         private static void SetShadow(View v, Dictionary<string, object> sh)
         {
-#if TIZEN5
+#if TIZEN55
+            Effects55.BoxShadow(v, sh);
+#elif TIZEN5
             throw new NotSupportedException("box shadow not supported on Tizen 5");
 #else
             v.BoxShadow = new Shadow((float)Json.N(sh, "blur", 20), new Vector2((float)Json.N(sh, "x", 0), (float)Json.N(sh, "y", 6)),

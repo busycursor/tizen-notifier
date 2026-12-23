@@ -73,7 +73,8 @@ Copy `build.env.example` to `build.env` (ignored by git) and set at least `CERT_
 ```
 
 - `<tv>` is a name of your choosing (`living_room`). The first build of a TV creates its token at `TOKEN_FILE`; put the
-  same token in Home Assistant's `secrets.yaml`. List Tizen 5 TVs in `TIZEN5_TVS`.
+  same token in Home Assistant's `secrets.yaml`. List Tizen 5 TVs in `TIZEN5_TVS`. For the optional
+  [5.5 panel effects](usage.md#tizen-55-panel-effects), use `TIZEN55_TVS` instead.
 - The source and certificates are streamed into the build container on stdin, with no bind mounts, so
   `BUILD_DOCKER` can be any command that runs Docker, local or remote (`docker`, `ssh buildhost docker`, ...).
   The certificates exist only inside the container while it builds.
@@ -147,7 +148,7 @@ Details:
   - NUI cannot load an image from a URL by itself, so the app downloads it first.
   - Text markup needs single-quoted attributes and reads 8-digit colors as `#AARRGGBB`. The app converts
     `value="#RRGGBBAA"` automatically.
-- **Tizen 5:** no rounded corners, box or text shadows, Lottie, or `LinearLayout` (row/column children are placed
+- **Tizen 5 (default build):** no rounded corners, box or text shadows, Lottie, or `LinearLayout` (row/column children are placed
   manually and need explicit sizes). GIFs work through the plain image view. Unsupported properties produce `warnings`
   in the response, not errors, so the same request works on every TV.
 - **Lifecycle:** the app survives switching apps, but **a TV power-off kills it**. Restart it with

@@ -156,11 +156,11 @@ Classes from `Tizen.NUI.Components` (Button, Slider...) are **not** available th
 | `w`, `h` | number | size. If missing: the rest of the parent (`parent_w - x`, `parent_h - y`). Text without `h` sizes its own height. Inside a `layout`, see below. |
 | `bg` | color | background color |
 | `gradient` | object | `{"colors": [c1, c2, ...], "stops": [0, ..., 1], "angle": 90}`. At least 2 colors. `angle` 0 = left to right, 90 (default) = top to bottom. `stops` default to even spacing. Don't combine with `bg` on the same node. |
-| `radius` | number | rounded corners. T5: not supported (warning). On `image`, handled by a clipping box (section 6.2). |
+| `radius` | number | rounded corners. T5: see [5.5 panel effects](#tizen-55-panel-effects). On `image`, handled by a clipping box (section 6.2). |
 | `opacity` | number 0..1 | |
 | `scale` | number or `[sx, sy]` | scales around the node's center |
 | `visible` | bool | `false` hides it |
-| `shadow` | object | `{"blur": 20, "x": 0, "y": 6, "color": "#000000aa", "spread": 0}` (those are the defaults). T6 only. Clipped by the window (rule 6). |
+| `shadow` | object | `{"blur": 20, "x": 0, "y": 6, "color": "#000000aa", "spread": 0}` (those are the defaults). T6 and [opt-in 5.5 boxes](#tizen-55-panel-effects). See rule 6 for clipping. |
 | `padding` | number or `[left, right, top, bottom]` | inner spacing. Used by `layout`. |
 | `layout` | `"row"` or `"column"` | lays children out automatically (below) |
 | `gap` | number | space between children in a `layout` |
@@ -217,7 +217,7 @@ Colors **inside text markup** follow different rules (section 5).
 | `ellipsis` | bool | cut overflow with "..." |
 | `line_spacing` | number | extra space between lines |
 | `markup` | bool | enable inline markup |
-| `text_shadow` | object | `{"color": "#000000", "x": 2, "y": 2, "blur": 2}` (defaults). T6 only. |
+| `text_shadow` | object | `{"color": "#000000", "x": 2, "y": 2, "blur": 2}` (defaults). T6 and [opt-in 5.5](#tizen-55-panel-effects). |
 | `outline` | object | `{"color": "#000000", "width": 2}`: an outline around every glyph, TV px (app 1.2.0+). |
 
 Wrapping text: set `w`, `"multiline": true`, and either no `h` (grows) or an `h` with `"ellipsis": true` (cut off).
@@ -495,7 +495,8 @@ Spacing for N buttons across a card of width W with 40 px edges and 35 px gaps:
 "exit":  {"type": "fade", "ms": 300}
 ```
 
-- `type`: `slide` (default), `fade`, `scale` (from 0.8 to 1, with fade), `none`. All types fade.
+- `type`: `slide` (default), `fade`, `scale` (from 0.8 to 1, with fade), `lift`, `none`.
+- `lift` rises by 22% of the panel height (up to 56 px) while fading in and scaling from 94% to 100%. Exit reverses the motion.
 - `from` (slide only): `top`, `bottom`, `left`, `right`. Default follows the anchor: `*-right` from the right, `*-left`
   from the left, `bottom*` from the bottom, otherwise from the top.
 - The slide happens inside the message's own window. It wipes in from the window's edge, not from the screen edge.
@@ -790,7 +791,7 @@ Only the cards that changed are redrawn (`/update` `replace`), so live cameras i
 
 The same request works on both builds; unsupported parts become warnings.
 
-| Feature | Tizen 5 |
+| Feature | Tizen 5 (default build) |
 |---|---|
 | `radius` (boxes, images, progress) | square corners |
 | `shadow`, `text_shadow` | not drawn |
@@ -799,6 +800,28 @@ The same request works on both builds; unsupported parts become warnings.
 | `gif` | works (plain image view) |
 | `level` | ignored |
 | windows | one shared full-screen host; content outside a message's `w`×`h` is not clipped |
+
+### Tizen 5.5 panel effects
+
+Set `TIZEN55_TVS="living_room"` in `build.env` and rebuild for that TV. This selects the existing
+`tizen50` target and shared window with both `TIZEN5` and `TIZEN55` defined. If a name appears in both
+lists, the 5.5 option wins. Other builds keep their existing settings.
+The 5.5 build keeps the resize on resume but skips the extra resize 500 ms after showing a notification.
+If the first notification stays invisible on your TV, use the standard Tizen 5 build to retain both resizes.
+
+- A plain `box` with `shadow.blur: 0`, zero spread and square corners uses the TV's native box shadow
+  when available. `text_shadow` uses the older `TextLabel.Shadow` property map.
+- For a rounded background or a soft shadow the app draws a cached SVG behind the children. Overlapping
+  shapes approximate blur. This leaves camera images and other children rectangular.
+- Before a non-interactive notification enters, the app waits for its SVG backgrounds and icons to
+  report `ResourceReady`. The display duration starts with the entrance. The app proceeds after about
+  350 ms if an event is missing. Check `svg-enter` in `GET /log` for the ready count and wait time.
+  Buttons, live video frames and in-place updates do not wait for an entrance.
+- The SVG is static. Resend `/notify` with the same ID to change its size, background or shadow.
+  Buttons, gradients, animated background colors and image clipping wrappers skip the SVG path.
+- `POST /selftest` checks `shadow`, `text_shadow` and `panel_svg`. These checks exercise the setters
+  and SVG setup. To check the result visually, send [the comparison example](examples/examples-tizen55.json)
+  to `/notify`. The two panels show a hard shadow and a rounded background with a soft shadow.
 
 ---
 

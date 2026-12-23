@@ -1,0 +1,25 @@
+{
+  "id": "panel-comparison", "duration": 8, "w": 680, "h": 190, "anchor": "top-right",
+  "enter": {"type": "lift", "ms": 600}, "exit": {"type": "fade", "ms": 300},
+  "root": {
+    "type": "box", "bg": "#a7bdcd",
+    "children": [
+      {
+        "type": "box", "x": 32, "y": 32, "w": 290, "h": 116, "bg": "#18475b",
+        "shadow": {"x": 8, "y": 10, "blur": 0, "color": "#00000099"},
+        "children": [
+          {"type": "text", "w": 290, "h": 116, "size": 28, "color": "#ffffff", "text": "Hard shadow",
+           "align": "center", "valign": "center", "text_shadow": {"x": 2, "y": 3, "blur": 2}}
+        ]
+      },
+      {
+        "type": "box", "x": 358, "y": 32, "w": 290, "h": 116, "bg": "#18475b", "radius": 28,
+        "shadow": {"x": 0, "y": 10, "blur": 16, "color": "#00000099"},
+        "children": [
+          {"type": "text", "w": 290, "h": 116, "size": 28, "color": "#ffffff", "text": "Soft shadow",
+           "align": "center", "valign": "center"}
+        ]
+      }
+    ]
+  }
+}
